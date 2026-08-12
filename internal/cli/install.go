@@ -174,12 +174,29 @@ func fishHook() string {
 // 经实测验证的正确做法是在把输出交给 shell-translator 之前，先把
 // $LASTEXITCODE 存进变量，翻译完再赋回 $global:LASTEXITCODE（不能用
 // exit，那会直接终止整个 PowerShell 会话）。
+//
+// PowerShell 把原生命令的输出捕获成 .NET 字符串时要用 [Console]::
+// OutputEncoding 解码、再用 $OutputEncoding 编码后送进下一个原生命令，
+// 这一步依赖当前会话的活动代码页；如果它不是 UTF-8（旧版 Windows
+// PowerShell 5.1、或系统区域设置没开启"使用 Unicode UTF-8"时的常见默认
+// 值就是 GBK/936），非 ASCII 字符会在这次编解码往返里损坏成乱码。
+// 所以这里在捕获前把这两个值临时锁定成 UTF-8，函数退出前用 finally 还原，
+// 不影响会话里其他命令的行为。
 func powerShellHook() string {
 	return "function trans {\n" +
 		"    $cmdline = $args -join ' '\n" +
-		"    $output = Invoke-Expression $cmdline 2>&1\n" +
-		"    $code = $LASTEXITCODE\n" +
-		"    $output | shell-translator\n" +
+		"    $prevConsoleEncoding = [Console]::OutputEncoding\n" +
+		"    $prevOutputEncoding = $OutputEncoding\n" +
+		"    try {\n" +
+		"        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" +
+		"        $OutputEncoding = [System.Text.Encoding]::UTF8\n" +
+		"        $output = Invoke-Expression $cmdline 2>&1\n" +
+		"        $code = $LASTEXITCODE\n" +
+		"        $output | shell-translator\n" +
+		"    } finally {\n" +
+		"        [Console]::OutputEncoding = $prevConsoleEncoding\n" +
+		"        $OutputEncoding = $prevOutputEncoding\n" +
+		"    }\n" +
 		"    $global:LASTEXITCODE = $code\n" +
 		"}"
 }
