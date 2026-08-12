@@ -65,7 +65,7 @@ func Default() Config {
 			"openai":   "",
 			"deepl":    "",
 		},
-		SourceLang:          "auto",
+		SourceLang:          "en",
 		TargetLang:          "zh-CN",
 		TranslateTargetLang: false,
 		TranslationMode:     TranslationModeSegment,

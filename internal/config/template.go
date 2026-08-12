@@ -24,10 +24,10 @@ apiKeys:
   openai: ""
   deepl: ""
 
-# 源语言，auto 表示自动识别
-sourceLang: auto
+# 源语言，默认英语；填 auto 可改为自动识别
+sourceLang: en
 
-# 目标语言
+# 目标语言，简体中文
 targetLang: zh-CN
 
 # 目标语言本身的内容是否也参与翻译
