@@ -111,8 +111,18 @@ func LoadFrom(path string) (Config, error) {
 }
 
 func writeDefault(path string) error {
+	return WriteFile(path, Default())
+}
+
+// WriteFile 把 cfg 渲染成带注释的 YAML 后写入 path，供首次运行的交互式
+// 向导（收集到用户实际选择后）以及 Load 的默认兜底路径共用。
+func WriteFile(path string, cfg Config) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(template), 0o644)
+	content, err := Render(cfg)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(content), 0o644)
 }

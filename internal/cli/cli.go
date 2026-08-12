@@ -40,16 +40,16 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, version.String())
 		return 0
 	case ActionSetting:
-		return runSetting(stderr)
+		return runSetting(stdout, stderr)
 	case ActionCall:
-		cfg, err := config.Load()
+		cfg, err := loadConfig(os.Stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
 		return runCall(cfg, opts.Command, stdout, stderr)
 	case ActionText:
-		cfg, err := config.Load()
+		cfg, err := loadConfig(os.Stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -60,7 +60,7 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	case ActionFile:
-		cfg, err := config.Load()
+		cfg, err := loadConfig(os.Stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -90,13 +90,13 @@ func displayName(progName string) string {
 	return progName
 }
 
-func runSetting(stderr io.Writer) int {
+func runSetting(stdout, stderr io.Writer) int {
 	path, err := config.DefaultPath()
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	if _, err := config.Load(); err != nil {
+	if _, err := loadConfig(os.Stdin, stdout); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
