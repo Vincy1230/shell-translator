@@ -14,10 +14,19 @@ import (
 
 var blankLineSplit = regexp.MustCompile(`\n[ \t\r]*\n+`)
 
+// ansiRegexp 覆盖常见的 CSI/OSC/字符集选择等转义序列，用于翻译前剥离颜色等
+// 控制字符（stdin 默认翻译路径接收的是命令的原始终端输出，可能带颜色）；
+// 不追求 100% 覆盖 ECMA-48 全部边角情形。
+var ansiRegexp = regexp.MustCompile(`\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>]`)
+
+func stripANSI(s string) string {
+	return ansiRegexp.ReplaceAllString(s, "")
+}
+
 // splitSegments 按翻译模式把文本切分成待翻译的最小单元，顺序保持不变。
 //
-// 逐段/逐行模式下，实际的并发保序缓冲机制（见架构文档）留待 --call
-// 的流式捕获接入时一并实现；这里先按顺序逐个翻译，保证结果正确。
+// 用于 --text/--file，以及 stdin 默认翻译路径在 whole 模式下的一次性
+// 翻译；逐段/逐行模式下的并发保序流式翻译见 stream.go 的 runStreaming。
 func splitSegments(text string, mode config.TranslationMode) []string {
 	switch mode {
 	case config.TranslationModeWhole:
@@ -72,7 +81,7 @@ func translateAndPrint(cfg config.Config, text string, stdout io.Writer) error {
 	}
 
 	for _, seg := range segments {
-		result, err := tr.Translate(context.Background(), seg, cfg.SourceLang, cfg.TargetLang)
+		result, err := tr.Translate(context.Background(), stripANSI(seg), cfg.SourceLang, cfg.TargetLang)
 		if err != nil {
 			return err
 		}

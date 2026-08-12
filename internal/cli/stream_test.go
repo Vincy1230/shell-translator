@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"io"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -72,61 +71,6 @@ func TestRunStreamingDetectsFullScreenWithoutHanging(t *testing.T) {
 		t.Logf("正确检测到: %v", err)
 	case <-time.After(5 * time.Second):
 		t.Fatal("runStreaming 在 5 秒内没有返回，怀疑挂死")
-	}
-}
-
-func TestRunCallStreamingKillsRunawayFullScreenProcess(t *testing.T) {
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("本机没有 node，跳过")
-	}
-
-	cfg := config.Default()
-	cfg.TranslationMode = config.TranslationModeLine
-	cfg.Engine = "fake-test-provider"
-
-	script := "console.log('normal line'); process.stdout.write('\\x1b[?1049h'); setInterval(()=>process.stdout.write('spin\\r'), 50);"
-	cmd := exec.Command("node", "-e", script)
-
-	done := make(chan int, 1)
-	go func() {
-		done <- runCallStreaming(cfg, cmd, io.Discard, io.Discard)
-	}()
-
-	select {
-	case code := <-done:
-		t.Logf("runCallStreaming 正常返回，exit code=%d", code)
-	case <-time.After(10 * time.Second):
-		t.Fatal("runCallStreaming 在 10 秒内没有返回，怀疑挂死（子进程可能没被正确杀掉）")
-	}
-}
-
-func TestRunCallStreamingThroughShellWrapperKillsRunawayProcess(t *testing.T) {
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("本机没有 node，跳过")
-	}
-
-	cfg := config.Default()
-	cfg.TranslationMode = config.TranslationModeLine
-	cfg.Engine = "fake-test-provider"
-
-	script := "console.log('normal line'); process.stdout.write('\\x1b[?1049h'); setInterval(()=>process.stdout.write('spin\\r'), 50);"
-	cmd, err := inheritCommand([]string{"node", "-e", script})
-	if err != nil {
-		t.Fatalf("inheritCommand: %v", err)
-	}
-	prepareProcessGroup(cmd)
-	t.Logf("构造出的命令: %v %v", cmd.Path, cmd.Args)
-
-	done := make(chan int, 1)
-	go func() {
-		done <- runCallStreaming(cfg, cmd, io.Discard, io.Discard)
-	}()
-
-	select {
-	case code := <-done:
-		t.Logf("runCallStreaming 正常返回，exit code=%d", code)
-	case <-time.After(10 * time.Second):
-		t.Fatal("runCallStreaming 在 10 秒内没有返回，怀疑挂死（子进程可能没被正确杀掉）")
 	}
 }
 

@@ -4,10 +4,12 @@ package cli
 type Action int
 
 const (
-	ActionHelp Action = iota
+	// ActionStdin 是不带任何动作 flag 时的默认行为：从标准输入读取文本翻译。
+	ActionStdin Action = iota
+	ActionHelp
 	ActionVersion
-	ActionSetting
-	ActionCall
+	ActionConfig
+	ActionInstall
 	ActionText
 	ActionFile
 )
@@ -15,9 +17,6 @@ const (
 // Options 是解析命令行参数后得到的结构化结果。
 type Options struct {
 	Action Action
-
-	// Command 仅在 Action == ActionCall 时有效：要执行并翻译输出的命令及其参数。
-	Command []string
 
 	// Text 仅在 Action == ActionText 时有效：要直接翻译的文本。
 	Text string

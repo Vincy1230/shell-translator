@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,36 +19,25 @@ import (
 func Run(argv []string, stdout, stderr io.Writer) int {
 	progName := strings.TrimSuffix(filepath.Base(argv[0]), filepath.Ext(argv[0]))
 
-	var opts *Options
-	var err error
-	if strings.EqualFold(progName, aliasName) {
-		opts, err = parseAlias(argv[1:])
-	} else {
-		opts, err = parse(progName, argv[1:])
-	}
+	opts, err := parse(progName, argv[1:])
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		fmt.Fprintln(stderr)
-		printUsage(stderr, displayName(progName))
+		printUsage(stderr, progName)
 		return 2
 	}
 
 	switch opts.Action {
 	case ActionHelp:
-		printUsage(stdout, displayName(progName))
+		printUsage(stdout, progName)
 		return 0
 	case ActionVersion:
 		fmt.Fprintln(stdout, version.String())
 		return 0
-	case ActionSetting:
-		return runSetting(stdout, stderr)
-	case ActionCall:
-		cfg, err := loadConfig(os.Stdin, stdout)
-		if err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
-		}
-		return runCall(cfg, opts.Command, stdout, stderr)
+	case ActionConfig:
+		return runConfig(stdout, stderr)
+	case ActionInstall:
+		return runInstall(os.Stdin, stdout, stderr)
 	case ActionText:
 		cfg, err := loadConfig(os.Stdin, stdout)
 		if err != nil {
@@ -75,22 +65,50 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		return 0
+	case ActionStdin:
+		if isInteractiveStdin() {
+			// stdin 接的是键盘、没有人通过管道喂数据进来：多半是用户裸敲了
+			// 一下 shell-translator，而不是通过 hook 调用；直接读 stdin 会
+			// 卡住等键盘输入，体验很差，不如直接展示用法。
+			printUsage(stdout, progName)
+			return 0
+		}
+		return runStdinAction(stdout, stderr)
 	default:
-		printUsage(stdout, displayName(progName))
+		printUsage(stdout, progName)
 		return 0
 	}
 }
 
-// displayName 在以 trans 别名调用时，仍用 shell-translator 展示帮助/错误信息，
-// 因为 --help/--version/--setting 等其余动作只通过本名暴露。
-func displayName(progName string) string {
-	if strings.EqualFold(progName, aliasName) {
-		return "shell-translator"
+// runStdinAction 处理不带任何动作 flag 的默认调用：从标准输入读取文本翻译。
+//
+// 不能用 loadConfig（会在配置缺失时跑交互式向导读 stdin）：这条路径的
+// stdin 本身就是待翻译的正文（通常是 shell hook 通过管道喂过来的命令
+// 输出），首次运行时只能静默写入默认配置，不能占用 stdin 去问问题。
+func runStdinAction(stdout, stderr io.Writer) int {
+	path, err := config.DefaultPath()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
 	}
-	return progName
+	firstRun := false
+	if _, statErr := os.Stat(path); errors.Is(statErr, os.ErrNotExist) {
+		firstRun = true
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if firstRun {
+		fmt.Fprintln(stderr, "首次运行，已写入默认配置；可用 --config 自定义、--install 完成 shell 集成（一次性把 trans 函数写入你的 shell 配置）。")
+	}
+
+	return runStdin(cfg, os.Stdin, stdout, stderr)
 }
 
-func runSetting(stdout, stderr io.Writer) int {
+func runConfig(stdout, stderr io.Writer) int {
 	path, err := config.DefaultPath()
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -109,6 +127,17 @@ func runSetting(stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// isInteractiveStdin 判断 os.Stdin 是否连着一个真实终端（键盘），而不是
+// 被重定向/管道接了别的数据源。用于默认动作（stdin 翻译）在没有人通过
+// 管道喂数据时，自动回退到显示用法而不是卡住等键盘输入。
+func isInteractiveStdin() bool {
+	fi, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return fi.Mode()&os.ModeCharDevice != 0
 }
 
 func editorCommand() []string {

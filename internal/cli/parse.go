@@ -5,35 +5,24 @@ import (
 	"flag"
 )
 
-// aliasName 是 --call 的命令别名：以此名字（或 Windows 下带 .exe 后缀）调用
-// 二进制时，其后所有参数原样作为要执行的命令，等价于 `--call <command...>`。
-const aliasName = "trans"
-
-// parseAlias 处理以 trans 别名调用的场景：所有参数都是要执行的命令本身。
-func parseAlias(args []string) (*Options, error) {
-	if len(args) == 0 {
-		return nil, errors.New("trans: 缺少要执行的命令")
-	}
-	return &Options{Action: ActionCall, Command: args}, nil
-}
-
-// parse 处理以 shell-translator 本名调用的场景，解析 --call/--text/--file/
-// --setting/--help/--version 等互斥的顶层动作 flag。
+// parse 解析 --text/--file/--config/--install/--help/--version 等互斥的
+// 顶层动作 flag；不带任何动作 flag 时默认为 ActionStdin（从标准输入读取
+// 文本翻译）。
 func parse(progName string, args []string) (*Options, error) {
 	fs := flag.NewFlagSet(progName, flag.ContinueOnError)
 	fs.SetOutput(new(discardWriter))
 
-	var call, setting, showHelp, showVersion bool
+	var doConfig, doInstall, showHelp, showVersion bool
 	var text, file string
 
-	fs.BoolVar(&call, "call", false, "")
-	fs.BoolVar(&call, "c", false, "")
 	fs.StringVar(&text, "text", "", "")
 	fs.StringVar(&text, "t", "", "")
 	fs.StringVar(&file, "file", "", "")
 	fs.StringVar(&file, "f", "", "")
-	fs.BoolVar(&setting, "setting", false, "")
-	fs.BoolVar(&setting, "s", false, "")
+	fs.BoolVar(&doConfig, "config", false, "")
+	fs.BoolVar(&doConfig, "c", false, "")
+	fs.BoolVar(&doInstall, "install", false, "")
+	fs.BoolVar(&doInstall, "init", false, "")
 	fs.BoolVar(&showHelp, "help", false, "")
 	fs.BoolVar(&showHelp, "h", false, "")
 	fs.BoolVar(&showVersion, "version", false, "")
@@ -44,13 +33,13 @@ func parse(progName string, args []string) (*Options, error) {
 	}
 
 	count := 0
-	for _, set := range []bool{call, text != "", file != "", setting, showHelp, showVersion} {
+	for _, set := range []bool{text != "", file != "", doConfig, doInstall, showHelp, showVersion} {
 		if set {
 			count++
 		}
 	}
 	if count > 1 {
-		return nil, errors.New("--call/--text/--file/--setting/--help/--version 只能指定一个")
+		return nil, errors.New("--text/--file/--config/--install/--help/--version 只能指定一个")
 	}
 
 	switch {
@@ -58,19 +47,16 @@ func parse(progName string, args []string) (*Options, error) {
 		return &Options{Action: ActionHelp}, nil
 	case showVersion:
 		return &Options{Action: ActionVersion}, nil
-	case setting:
-		return &Options{Action: ActionSetting}, nil
-	case call:
-		if fs.NArg() == 0 {
-			return nil, errors.New("--call/-c 需要指定要执行的命令")
-		}
-		return &Options{Action: ActionCall, Command: fs.Args()}, nil
+	case doConfig:
+		return &Options{Action: ActionConfig}, nil
+	case doInstall:
+		return &Options{Action: ActionInstall}, nil
 	case text != "":
 		return &Options{Action: ActionText, Text: text}, nil
 	case file != "":
 		return &Options{Action: ActionFile, File: file}, nil
 	default:
-		return &Options{Action: ActionHelp}, nil
+		return &Options{Action: ActionStdin}, nil
 	}
 }
 
