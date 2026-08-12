@@ -176,7 +176,7 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 			fmt.Fprintln(stderr, result.err)
 			continue
 		}
-		fmt.Fprintln(stdout, result.text)
+		fmt.Fprintln(stdout, renderTranslation(result.text))
 	}
 
 	select {

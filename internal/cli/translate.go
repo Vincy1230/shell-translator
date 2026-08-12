@@ -88,7 +88,7 @@ func translateAndPrint(cfg config.Config, text string, stdout io.Writer) error {
 		if cfg.DisplayMode != config.DisplayModeTranslationOnly {
 			fmt.Fprintln(stdout, seg)
 		}
-		fmt.Fprintln(stdout, result)
+		fmt.Fprintln(stdout, renderTranslation(result))
 	}
 	return nil
 }
