@@ -46,7 +46,7 @@ func loadConfig(stdin io.Reader, stdout io.Writer) (config.Config, error) {
 
 // runWizard 交互式收集主要配置项，返回填好的 Config；每题直接回车即采用
 // 默认值。次要的限制类参数（maxSegmentLength 等）不在向导范围内，使用
-// Default() 的值，后续可用 --setting 手动调整。
+// Default() 的值，后续可用 --config 手动调整。
 func runWizard(stdin io.Reader, stdout io.Writer) config.Config {
 	cfg := config.Default()
 	reader := bufio.NewReader(stdin)
@@ -93,8 +93,6 @@ func runWizard(stdin io.Reader, stdout io.Writer) config.Config {
 		ask("翻译模式 (segment 逐段/whole 整体/line 逐行)", string(cfg.TranslationMode)))
 	cfg.DisplayMode = config.DisplayMode(
 		ask("显示模式 (bilingual 双语对照/translationOnly 仅译文)", string(cfg.DisplayMode)))
-	cfg.ShellIntegration = config.ShellIntegrationMode(
-		ask("Shell 集成模式 (inherit 继承当前 shell/forward 简单转发)", string(cfg.ShellIntegration)))
 
 	return cfg
 }

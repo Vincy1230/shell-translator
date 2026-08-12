@@ -42,12 +42,6 @@
       "default": "bilingual",
       "description": "显示模式：双语对照/仅译文"
     },
-    "shellIntegration": {
-      "type": "string",
-      "enum": ["inherit", "forward"],
-      "default": "inherit",
-      "description": "Shell 集成模式：继承当前 shell 环境/简单转发"
-    },
     "limits": {
       "type": "object",
       "additionalProperties": false,

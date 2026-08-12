@@ -55,8 +55,6 @@ shell-translator --version             # -v
 
 此外还提供一些次要配置项，例如：单次翻译调用的最大片段长度、翻译内容的最大总长度、最大并发翻译请求数等限制类参数，默认值较宽松，贴合当下主流翻译 API/大模型的实际承载能力。
 
-> 配置文件里还保留着一个 `shellIntegration` 字段（历史遗留自命令执行由 shell-translator 自己 fork 子 shell 完成的旧架构），目前没有任何代码路径读取它，语义待重新定义或移除，先如实标注、暂不展开。
-
 ## 架构要点
 
 - **命令执行交还给当前 shell**：`trans` 钩子函数用 `eval`（bash/zsh/fish）或 `Invoke-Expression`（PowerShell）在当前 shell 会话里原样执行命令，输出通过管道交给 shell-translator 翻译。原始命令的真实退出码通过 `PIPESTATUS`/`pipestatus`/（PowerShell 下手动捕获）`$LASTEXITCODE` 找回并原样透传，不会被管道里 shell-translator 自身的退出码覆盖。

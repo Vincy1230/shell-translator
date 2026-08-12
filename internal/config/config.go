@@ -10,14 +10,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// ShellIntegrationMode 对应"Shell 集成模式"配置项。
-type ShellIntegrationMode string
-
-const (
-	ShellIntegrationInherit ShellIntegrationMode = "inherit"
-	ShellIntegrationForward ShellIntegrationMode = "forward"
-)
-
 // TranslationMode 对应"翻译模式"配置项。
 type TranslationMode string
 
@@ -44,15 +36,14 @@ type Limits struct {
 
 // Config 是 shell-translator 的完整配置结构，与 template.go 中的 YAML 模板一一对应。
 type Config struct {
-	Engine              string               `yaml:"engine"`
-	APIKeys             map[string]string    `yaml:"apiKeys"`
-	SourceLang          string               `yaml:"sourceLang"`
-	TargetLang          string               `yaml:"targetLang"`
-	TranslateTargetLang bool                 `yaml:"translateTargetLang"`
-	TranslationMode     TranslationMode      `yaml:"translationMode"`
-	DisplayMode         DisplayMode          `yaml:"displayMode"`
-	ShellIntegration    ShellIntegrationMode `yaml:"shellIntegration"`
-	Limits              Limits               `yaml:"limits"`
+	Engine              string            `yaml:"engine"`
+	APIKeys             map[string]string `yaml:"apiKeys"`
+	SourceLang          string            `yaml:"sourceLang"`
+	TargetLang          string            `yaml:"targetLang"`
+	TranslateTargetLang bool              `yaml:"translateTargetLang"`
+	TranslationMode     TranslationMode   `yaml:"translationMode"`
+	DisplayMode         DisplayMode       `yaml:"displayMode"`
+	Limits              Limits            `yaml:"limits"`
 }
 
 // Default 返回架构方案中约定的默认配置。
@@ -70,7 +61,6 @@ func Default() Config {
 		TranslateTargetLang: false,
 		TranslationMode:     TranslationModeSegment,
 		DisplayMode:         DisplayModeBilingual,
-		ShellIntegration:    ShellIntegrationInherit,
 		Limits: Limits{
 			MaxSegmentLength:      20000,
 			MaxTotalLength:        300000,

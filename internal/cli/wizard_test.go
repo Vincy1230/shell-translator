@@ -19,8 +19,8 @@ func TestRunWizardEmptyInputYieldsDefaults(t *testing.T) {
 
 func TestRunWizardCustomAnswersOverrideDefaults(t *testing.T) {
 	// 顺序对应：engine, sourceLang, targetLang, translateTargetLang,
-	// translationMode, displayMode, shellIntegration
-	input := "deepseek\nja\nzh-CN\ny\nwhole\ntranslationOnly\nforward\n"
+	// translationMode, displayMode
+	input := "deepseek\nja\nzh-CN\ny\nwhole\ntranslationOnly\n"
 	cfg := runWizard(strings.NewReader(input), io.Discard)
 
 	if cfg.Engine != "deepseek" {
@@ -37,9 +37,6 @@ func TestRunWizardCustomAnswersOverrideDefaults(t *testing.T) {
 	}
 	if cfg.DisplayMode != config.DisplayModeTranslationOnly {
 		t.Errorf("DisplayMode = %q, want translationOnly", cfg.DisplayMode)
-	}
-	if cfg.ShellIntegration != config.ShellIntegrationForward {
-		t.Errorf("ShellIntegration = %q, want forward", cfg.ShellIntegration)
 	}
 	// 次要限制类参数不在向导范围内，应保持默认值。
 	if cfg.Limits != config.Default().Limits {

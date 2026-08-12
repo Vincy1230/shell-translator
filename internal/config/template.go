@@ -14,7 +14,7 @@ const schemaURL = "https://raw.githubusercontent.com/Vincy1230/shell-translator/
 const templateSource = `# yaml-language-server: $schema=` + schemaURL + `
 
 # shell-translator 配置文件
-# 可通过 shell-translator --setting / -s 用默认编辑器打开本文件
+# 可通过 shell-translator --config / -c 用默认编辑器打开本文件
 
 # 翻译引擎：google（默认，免费接口） / deepseek（推荐） / openai / deepl
 engine: {{.Engine}}
@@ -42,9 +42,6 @@ translationMode: {{.TranslationMode}}
 
 # 显示模式：bilingual（双语对照，默认） / translationOnly（仅译文）
 displayMode: {{.DisplayMode}}
-
-# Shell 集成模式：inherit（继承当前 shell 环境，还原别名/函数，默认） / forward（简单转发）
-shellIntegration: {{.ShellIntegration}}
 
 # 限制类参数（默认值较宽松，贴合当下主流翻译 API/大模型的实际承载能力）
 limits:
