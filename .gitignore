@@ -1,0 +1,38 @@
+# 编译产物
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/shell-translator
+/trans
+
+# 测试与覆盖率
+*.test
+*.out
+
+# Go workspace（本项目未使用 workspace，保留以防万一）
+go.work
+go.work.sum
+
+# 第三方依赖 vendoring（默认不 vendor）
+vendor/
+
+# IDE / 编辑器
+.vscode/
+.idea/
+*.iml
+
+# 操作系统产生的文件
+.DS_Store
+Thumbs.db
+
+# 本地环境变量与私密配置（工具自身的用户配置存放在系统配置目录，不在仓库内）
+.env
+*.local.yaml
+*.local.yml
+
+# 日志
+*.log
