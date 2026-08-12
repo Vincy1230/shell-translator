@@ -42,8 +42,12 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	case ActionSetting:
 		return runSetting(stderr)
 	case ActionCall:
-		fmt.Fprintln(stderr, "尚未实现：--call（命令执行与流式翻译，见项目路线图）")
-		return 1
+		cfg, err := config.Load()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return runCall(cfg, opts.Command, stdout, stderr)
 	case ActionText:
 		cfg, err := config.Load()
 		if err != nil {
