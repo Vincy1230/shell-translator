@@ -55,19 +55,19 @@
         "maxSegmentLength": {
           "type": "integer",
           "minimum": 1,
-          "default": 5000,
+          "default": 20000,
           "description": "单次翻译调用允许的最大片段长度（字符数）"
         },
         "maxTotalLength": {
           "type": "integer",
           "minimum": 1,
-          "default": 50000,
+          "default": 300000,
           "description": "单次命令/文本翻译允许的最大总长度（字符数）"
         },
         "maxConcurrentRequests": {
           "type": "integer",
           "minimum": 1,
-          "default": 4,
+          "default": 8,
           "description": "最大并发翻译请求数"
         }
       }

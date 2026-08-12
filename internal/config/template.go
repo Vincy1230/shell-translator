@@ -42,12 +42,12 @@ displayMode: bilingual
 # Shell 集成模式：inherit（继承当前 shell 环境，还原别名/函数，默认） / forward（简单转发）
 shellIntegration: inherit
 
-# 限制类参数（当前为开发阶段的初步默认值，后续会结合实际使用体验调整）
+# 限制类参数（默认值较宽松，贴合当下主流翻译 API/大模型的实际承载能力）
 limits:
   # 单次翻译调用允许的最大片段长度（字符数）
-  maxSegmentLength: 5000
+  maxSegmentLength: 20000
   # 单次命令/文本翻译允许的最大总长度（字符数）
-  maxTotalLength: 50000
+  maxTotalLength: 300000
   # 最大并发翻译请求数
-  maxConcurrentRequests: 4
+  maxConcurrentRequests: 8
 `

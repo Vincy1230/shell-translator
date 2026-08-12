@@ -35,7 +35,7 @@ const (
 	DisplayModeTranslationOnly DisplayMode = "translationOnly"
 )
 
-// Limits 收纳次要的限制类配置项，具体默认值待实现阶段进一步细化。
+// Limits 收纳次要的限制类配置项。
 type Limits struct {
 	MaxSegmentLength      int `yaml:"maxSegmentLength"`
 	MaxTotalLength        int `yaml:"maxTotalLength"`
@@ -72,9 +72,9 @@ func Default() Config {
 		DisplayMode:         DisplayModeBilingual,
 		ShellIntegration:    ShellIntegrationInherit,
 		Limits: Limits{
-			MaxSegmentLength:      5000,
-			MaxTotalLength:        50000,
-			MaxConcurrentRequests: 4,
+			MaxSegmentLength:      20000,
+			MaxTotalLength:        300000,
+			MaxConcurrentRequests: 8,
 		},
 	}
 }
