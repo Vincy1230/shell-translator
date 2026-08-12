@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "shell-translator config",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "engine": {
+      "type": "string",
+      "enum": ["google", "deepseek", "openai", "deepl"],
+      "default": "google",
+      "description": "翻译引擎"
+    },
+    "apiKeys": {
+      "type": "object",
+      "description": "各翻译引擎的 API Key，键为引擎名",
+      "additionalProperties": { "type": "string" }
+    },
+    "sourceLang": {
+      "type": "string",
+      "default": "auto",
+      "description": "源语言，auto 表示自动识别"
+    },
+    "targetLang": {
+      "type": "string",
+      "default": "zh-CN",
+      "description": "目标语言"
+    },
+    "translateTargetLang": {
+      "type": "boolean",
+      "default": false,
+      "description": "目标语言本身的内容是否也参与翻译"
+    },
+    "translationMode": {
+      "type": "string",
+      "enum": ["segment", "whole", "line"],
+      "default": "segment",
+      "description": "翻译模式：逐段/整体/逐行"
+    },
+    "displayMode": {
+      "type": "string",
+      "enum": ["bilingual", "translationOnly"],
+      "default": "bilingual",
+      "description": "显示模式：双语对照/仅译文"
+    },
+    "shellIntegration": {
+      "type": "string",
+      "enum": ["inherit", "forward"],
+      "default": "inherit",
+      "description": "Shell 集成模式：继承当前 shell 环境/简单转发"
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxSegmentLength": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5000,
+          "description": "单次翻译调用允许的最大片段长度（字符数）"
+        },
+        "maxTotalLength": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50000,
+          "description": "单次命令/文本翻译允许的最大总长度（字符数）"
+        },
+        "maxConcurrentRequests": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4,
+          "description": "最大并发翻译请求数"
+        }
+      }
+    }
+  }
+}
