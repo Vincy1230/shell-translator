@@ -39,32 +39,29 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	case ActionInstall:
 		return runInstall(os.Stdin, stdout, stderr)
 	case ActionText:
+		// 逻辑上等价于 `trans echo <text>`：把文本包成一个 Reader 喂给
+		// 和 stdin 默认路径完全同一套翻译工作流，见 reader.go。
 		cfg, err := loadConfig(os.Stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		if err := translateAndPrint(cfg, opts.Text, stdout); err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
-		}
-		return 0
+		return translateReader(cfg, strings.NewReader(opts.Text), stdout, stderr)
 	case ActionFile:
+		// 逻辑上等价于 `trans cat <path>`：直接把文件句柄喂给同一套工作流，
+		// 逐段/逐行模式下边读边译，不需要预先整个读进内存。
 		cfg, err := loadConfig(os.Stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		data, err := os.ReadFile(opts.File)
+		f, err := os.Open(opts.File)
 		if err != nil {
-			fmt.Fprintf(stderr, "读取文件失败: %v\n", err)
+			fmt.Fprintf(stderr, "打开文件失败: %v\n", err)
 			return 1
 		}
-		if err := translateAndPrint(cfg, string(data), stdout); err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
-		}
-		return 0
+		defer f.Close()
+		return translateReader(cfg, f, stdout, stderr)
 	case ActionStdin:
 		if isInteractiveStdin() {
 			// stdin 接的是键盘、没有人通过管道喂数据进来：多半是用户裸敲了
@@ -105,7 +102,7 @@ func runStdinAction(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "首次运行，已写入默认配置；可用 --config 自定义、--install 完成 shell 集成（一次性把 trans 函数写入你的 shell 配置）。")
 	}
 
-	return runStdin(cfg, os.Stdin, stdout, stderr)
+	return translateReader(cfg, os.Stdin, stdout, stderr)
 }
 
 func runConfig(stdout, stderr io.Writer) int {

@@ -45,8 +45,13 @@ func (errTotalTooLong) Error() string {
 	return "累计捕获内容超出 limits.maxTotalLength，已中止（可放宽该限制，或改用整体翻译模式）"
 }
 
+// streamUnit 是流式管线里在 units channel 上传递的最小单元：resultCh 非
+// nil 时是一段待展示译文的正文（raw 是原文，翻译结果从 resultCh 读）；
+// resultCh 为 nil 时是一个"原样保留 blankRun 个空行"的占位单元，不涉及
+// 翻译、不需要等待。
 type streamUnit struct {
 	raw      string
+	blankRun int
 	resultCh chan translateOutcome
 }
 
@@ -59,7 +64,10 @@ type translateOutcome struct {
 // 逐行）切分、并发发起翻译，同时严格按捕获顺序展示结果：
 //   - 片段捕获后立即发起翻译请求，受 maxConcurrentRequests 排队限制；
 //   - 展示顺序维护一个"待展示头部"：轮到的片段零延迟打印原文（displayMode
-//     为仅译文时跳过），随后等待其翻译完成才打印译文，再轮到下一个片段。
+//     为仅译文时跳过），随后等待其翻译完成才打印译文，再轮到下一个片段；
+//   - 空行不当成待翻译内容处理，而是记录原文里实际连续了多少个空行，
+//     原样保留（逐段模式下是段落之间的间隔，逐行模式下是单个空行），
+//     不会被翻译成一对"空行原文+空行译文"、把一个空行翻倍成两个。
 //
 // 检测到全屏/替代缓冲区/高频 \r 刷新型输出时返回 errFullScreenDetected，
 // 调用方应据此中止子进程并报错退出。
@@ -79,8 +87,8 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 		maxTotal := cfg.Limits.MaxTotalLength
 		totalRunes := 0
 
-		// emit 返回 false 表示已超出 maxTotalLength、应立即中止整个读取循环。
-		emit := func(raw string) bool {
+		// emitText 返回 false 表示已超出 maxTotalLength、应立即中止整个读取循环。
+		emitText := func(raw string) bool {
 			if raw == "" {
 				return true
 			}
@@ -100,6 +108,13 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 			return true
 		}
 
+		emitBlank := func(n int) {
+			if n <= 0 {
+				return
+			}
+			units <- streamUnit{blankRun: n}
+		}
+
 		maxLineLen := cfg.Limits.MaxSegmentLength
 		if maxLineLen <= 0 {
 			maxLineLen = 20000
@@ -108,20 +123,41 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 		br := bufio.NewReaderSize(r, 64*1024)
 		var lineBuf strings.Builder
 		var segLines []string
+		pendingBlank := 0 // 仅 segment 模式使用：段落之间已经累计的连续空行数
 		crCount := 0
 
-		// flushLine 返回 false 表示应立即中止整个读取循环（见 emit）。
+		// flushLine 返回 false 表示应立即中止整个读取循环（见 emitText）。
 		flushLine := func() bool {
 			line := lineBuf.String()
 			lineBuf.Reset()
 			crCount = 0
+			blank := strings.TrimSpace(stripANSI(line)) == ""
+
 			if cfg.TranslationMode == config.TranslationModeLine {
-				return emit(line)
+				if blank {
+					emitBlank(1)
+					return true
+				}
+				return emitText(line)
 			}
-			if strings.TrimSpace(stripANSI(line)) == "" {
-				ok := emit(strings.Join(segLines, "\n"))
-				segLines = nil
-				return ok
+
+			// segment 模式：非空行累积成段落，空行标志段落边界。
+			if blank {
+				if len(segLines) > 0 {
+					if !emitText(strings.Join(segLines, "\n")) {
+						return false
+					}
+					segLines = nil
+					pendingBlank = 1
+				} else if pendingBlank > 0 {
+					pendingBlank++
+				}
+				// 文本开头的空行（segLines 和 pendingBlank 都还是零值）直接忽略。
+				return true
+			}
+			if pendingBlank > 0 {
+				emitBlank(pendingBlank)
+				pendingBlank = 0
 			}
 			segLines = append(segLines, line)
 			return true
@@ -163,11 +199,19 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 			}
 		}
 		if cfg.TranslationMode != config.TranslationModeLine && len(segLines) > 0 {
-			emit(strings.Join(segLines, "\n"))
+			emitText(strings.Join(segLines, "\n"))
 		}
 	}()
 
 	for u := range units {
+		if u.resultCh == nil {
+			// 空行占位单元：原样输出，不参与翻译，也不需要排队等待。
+			for i := 0; i < u.blankRun; i++ {
+				fmt.Fprintln(stdout)
+			}
+			continue
+		}
+
 		if cfg.DisplayMode != config.DisplayModeTranslationOnly {
 			fmt.Fprintln(stdout, u.raw)
 		}

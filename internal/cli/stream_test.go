@@ -74,41 +74,61 @@ func TestRunStreamingDetectsFullScreenWithoutHanging(t *testing.T) {
 	}
 }
 
-func TestSplitSegmentsStillWorks(t *testing.T) {
-	got := splitSegments("a\nb\n\nc\n", config.TranslationModeSegment)
-	want := []string{"a\nb", "c"}
-	if strings.Join(got, "|") != strings.Join(want, "|") {
-		t.Fatalf("got %v want %v", got, want)
+func TestRunStreamingPreservesExactBlankLineCountInSegmentMode(t *testing.T) {
+	cfg := config.Default()
+	cfg.TranslationMode = config.TranslationModeSegment
+	cfg.Engine = "fake-test-provider"
+
+	// para1 与 para2 之间有 3 个连续空行，应该原样保留，而不是被归一化成 1 个。
+	r := strings.NewReader("para1 line1\npara1 line2\n\n\n\npara2\n")
+
+	var buf strings.Builder
+	done := make(chan error, 1)
+	go func() {
+		done <- runStreaming(context.Background(), cfg, r, &buf, io.Discard)
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runStreaming 返回错误: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("runStreaming 在 5 秒内没有返回，怀疑挂死")
+	}
+
+	want := "para1 line1\npara1 line2\n译:para1 line1\npara1 line2\n\n\n\npara2\n译:para2\n"
+	if buf.String() != want {
+		t.Fatalf("got:\n%q\nwant:\n%q", buf.String(), want)
 	}
 }
 
-func TestCheckLimitsTotalLength(t *testing.T) {
+func TestRunStreamingLineModeDoesNotDoubleBlankLines(t *testing.T) {
 	cfg := config.Default()
-	cfg.Limits.MaxTotalLength = 5
-	if err := checkLimits(cfg, "123456", []string{"123456"}); err == nil {
-		t.Fatal("期望超出 maxTotalLength 报错，实际没有")
-	}
-	if err := checkLimits(cfg, "1234", []string{"1234"}); err != nil {
-		t.Fatalf("未超限却报错: %v", err)
-	}
-}
+	cfg.TranslationMode = config.TranslationModeLine
+	cfg.Engine = "fake-test-provider"
 
-func TestCheckLimitsSegmentLength(t *testing.T) {
-	cfg := config.Default()
-	cfg.Limits.MaxTotalLength = 1000
-	cfg.Limits.MaxSegmentLength = 3
-	if err := checkLimits(cfg, "a\n\nbcde", []string{"a", "bcde"}); err == nil {
-		t.Fatal("期望单片段超出 maxSegmentLength 报错，实际没有")
-	}
-}
+	r := strings.NewReader("line one\n\nline two\n")
 
-func TestCheckLimitsCountsRunesNotBytes(t *testing.T) {
-	cfg := config.Default()
-	cfg.Limits.MaxTotalLength = 3
-	cfg.Limits.MaxSegmentLength = 3
-	// "你好呀" 是 3 个字符、9 个字节；应按字符数通过，不应按字节数报错。
-	if err := checkLimits(cfg, "你好呀", []string{"你好呀"}); err != nil {
-		t.Fatalf("应按字符数计算而非字节数，却报错: %v", err)
+	var buf strings.Builder
+	done := make(chan error, 1)
+	go func() {
+		done <- runStreaming(context.Background(), cfg, r, &buf, io.Discard)
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runStreaming 返回错误: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("runStreaming 在 5 秒内没有返回，怀疑挂死")
+	}
+
+	// 空行只应该原样输出一次，不应该变成"空行原文+空行译文"两行。
+	want := "line one\n译:line one\n\nline two\n译:line two\n"
+	if buf.String() != want {
+		t.Fatalf("got:\n%q\nwant:\n%q", buf.String(), want)
 	}
 }
 
