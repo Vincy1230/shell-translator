@@ -33,19 +33,35 @@ func runCall(cfg config.Config, command []string, stdout, stderr io.Writer) int 
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-
-	var captured bytes.Buffer
-	cmd.Stdout = &captured
-	cmd.Stderr = &captured
 	cmd.Stdin = os.Stdin
+	prepareProcessGroup(cmd) // 独立进程组，便于按组整体转发信号/终止（见 kill_*.go）
 
-	// 子进程与本进程同属同一前台进程组/控制台，Ctrl+C 会被两者同时收到。
-	// 这里只 Notify 而不对信号做任何动作，目的是防止 Go 运行时对未处理的
-	// os.Interrupt 采取默认行为（直接终止本进程），从而能等到子进程自己
-	// 响应中断、退出后再统一收尾、透传退出码。
+	// 本进程收到 Ctrl+C 时不能被 Go 运行时的默认行为直接杀死（否则来不及
+	// 收尾、透传子进程真实退出码），所以先 Notify 接管；同时把中断显式
+	// 转发给子进程所在的整个进程组，而不是依赖终端自动送达——因为
+	// prepareProcessGroup 已经把子进程放进了独立进程组，不再自动共享本
+	// 进程的前台进程组（Windows 下 forwardInterrupt 暂为空实现，见该文件
+	// 顶部注释）。
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt)
 	defer signal.Stop(sigCh)
+	go func() {
+		for range sigCh {
+			forwardInterrupt(cmd)
+		}
+	}()
+
+	if cfg.TranslationMode == config.TranslationModeWhole {
+		return runCallWhole(cfg, cmd, stdout, stderr)
+	}
+	return runCallStreaming(cfg, cmd, stdout, stderr)
+}
+
+// runCallWhole 缓冲全部输出直到子进程退出，再一次性翻译展示（整体模式）。
+func runCallWhole(cfg config.Config, cmd *exec.Cmd, stdout, stderr io.Writer) int {
+	var captured bytes.Buffer
+	cmd.Stdout = &captured
+	cmd.Stderr = &captured
 
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintf(stderr, "命令启动失败: %v\n", err)
@@ -53,17 +69,55 @@ func runCall(cfg config.Config, command []string, stdout, stderr io.Writer) int 
 	}
 	waitErr := cmd.Wait()
 
-	output := captured.String()
-	switch cfg.TranslationMode {
-	case config.TranslationModeWhole:
-		printWholeTranslation(cfg, output, stdout, stderr)
-	default:
-		fmt.Fprintln(stderr, "尚未实现：--call 在逐段/逐行翻译模式下的流式保序缓冲翻译，"+
-			"请在配置里将 translationMode 临时改为 whole（见项目路线图）")
-		fmt.Fprint(stdout, output)
+	printWholeTranslation(cfg, captured.String(), stdout, stderr)
+	return exitCodeFromError(waitErr)
+}
+
+// runCallStreaming 一边执行子进程一边增量捕获输出，交给 runStreaming 做
+// 逐段/逐行的并发翻译与保序展示（见 stream.go）。检测到全屏/刷新型输出
+// 时主动终止子进程并报错退出。
+func runCallStreaming(cfg config.Config, cmd *exec.Cmd, stdout, stderr io.Writer) int {
+	pr, pw := io.Pipe()
+	cmd.Stdout = pw
+	cmd.Stderr = pw
+
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintf(stderr, "命令启动失败: %v\n", err)
+		return 1
 	}
 
-	return exitCodeFromError(waitErr)
+	streamErrCh := make(chan error, 1)
+	go func() {
+		streamErrCh <- runStreaming(context.Background(), cfg, pr, stdout, stderr)
+	}()
+
+	waitDone := make(chan error, 1)
+	go func() {
+		waitDone <- cmd.Wait()
+	}()
+
+	select {
+	case streamErr := <-streamErrCh:
+		if streamErr != nil {
+			killTree(cmd)
+			// runStreaming 已经提前返回、不再读 pr 了；但 exec.Cmd 内部仍有
+			// 一个 goroutine 可能正阻塞在向 pw（管道写端）写子进程被杀前残留
+			// 的数据。显式关闭 pr 让那些写操作立刻报错返回，否则 cmd.Wait()
+			// 会因为等这个内部拷贝 goroutine 收尾而永远卡住。
+			pr.CloseWithError(streamErr)
+			<-waitDone
+			fmt.Fprintln(stderr, streamErr)
+			return 1
+		}
+		return exitCodeFromError(<-waitDone)
+	case waitErr := <-waitDone:
+		pw.Close() // 子进程已退出，关闭管道写端让流式读取见到 EOF
+		if streamErr := <-streamErrCh; streamErr != nil {
+			fmt.Fprintln(stderr, streamErr)
+			return 1
+		}
+		return exitCodeFromError(waitErr)
+	}
 }
 
 func printWholeTranslation(cfg config.Config, output string, stdout, stderr io.Writer) {
