@@ -93,9 +93,25 @@ func translateAndPrint(cfg config.Config, text string, stdout io.Writer) error {
 	return nil
 }
 
-// buildTranslator 按配置里选定的引擎和对应 API Key 构造 Translator 实例。
+// buildTranslator 按配置里选定的引擎，取该引擎自己的设置块构造 Translator 实例。
 func buildTranslator(cfg config.Config) (translator.Translator, error) {
 	provider := translator.Provider(cfg.Engine)
-	apiKey := cfg.APIKeys[cfg.Engine]
-	return translator.New(provider, apiKey)
+	return translator.New(provider, providerOptions(cfg))
+}
+
+// providerOptions 从各引擎分开存放的设置块（而不是杂糅的 apiKey map）里
+// 取出当前选定引擎需要的 Options。
+func providerOptions(cfg config.Config) translator.Options {
+	switch translator.Provider(cfg.Engine) {
+	case translator.ProviderGoogle:
+		return translator.Options{APIKey: cfg.Google.APIKey}
+	case translator.ProviderDeepSeek:
+		return translator.Options{APIKey: cfg.DeepSeek.APIKey, Model: cfg.DeepSeek.Model, BaseURL: cfg.DeepSeek.BaseURL}
+	case translator.ProviderOpenAI:
+		return translator.Options{APIKey: cfg.OpenAI.APIKey, Model: cfg.OpenAI.Model, BaseURL: cfg.OpenAI.BaseURL}
+	case translator.ProviderDeepL:
+		return translator.Options{APIKey: cfg.DeepL.APIKey}
+	default:
+		return translator.Options{}
+	}
 }

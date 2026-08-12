@@ -23,15 +23,25 @@ func init() {
 	translator.Register(translator.ProviderOpenAI, New)
 }
 
-// New 构造 OpenAI Provider，apiKey 必填。
-func New(apiKey string) (translator.Translator, error) {
-	if strings.TrimSpace(apiKey) == "" {
-		return nil, fmt.Errorf("openai: 需要在配置的 apiKeys.openai 中填写 API Key 才能使用")
+// New 构造 OpenAI Provider，apiKey 必填；Model/BaseURL 为空时分别用
+// gpt-4o-mini 和官方地址（BaseURL 非空时用于接入 Azure OpenAI、代理等
+// OpenAI 兼容端点）。
+func New(opts translator.Options) (translator.Translator, error) {
+	if strings.TrimSpace(opts.APIKey) == "" {
+		return nil, fmt.Errorf("openai: 需要在配置的 openai.apiKey 中填写 API Key 才能使用")
+	}
+	model := opts.Model
+	if model == "" {
+		model = defaultModel
+	}
+	endpoint := opts.BaseURL
+	if endpoint == "" {
+		endpoint = defaultEndpoint
 	}
 	return &client{
-		apiKey:     apiKey,
-		endpoint:   defaultEndpoint,
-		model:      defaultModel,
+		apiKey:     opts.APIKey,
+		endpoint:   endpoint,
+		model:      model,
 		httpClient: &http.Client{Timeout: 60 * time.Second},
 	}, nil
 }

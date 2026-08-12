@@ -7,10 +7,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+
+	"github.com/Vincy1230/shell-translator/internal/translator"
 )
 
 func TestNewSelectsTranslatorByAPIKey(t *testing.T) {
-	free, err := New("")
+	free, err := New(translator.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,7 +20,7 @@ func TestNewSelectsTranslatorByAPIKey(t *testing.T) {
 		t.Errorf("apiKey 为空应返回 *freeTranslator，实际 %T", free)
 	}
 
-	cloud, err := New("some-key")
+	cloud, err := New(translator.Options{APIKey: "some-key"})
 	if err != nil {
 		t.Fatal(err)
 	}

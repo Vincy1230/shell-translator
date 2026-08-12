@@ -6,11 +6,41 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/Vincy1230/shell-translator/internal/translator"
 )
 
 func TestNewRequiresAPIKey(t *testing.T) {
-	if _, err := New(""); err == nil {
+	if _, err := New(translator.Options{}); err == nil {
 		t.Fatal("空 API Key 应该报错，实际没有")
+	}
+}
+
+func TestNewUsesCustomModelAndBaseURL(t *testing.T) {
+	tr, err := New(translator.Options{APIKey: "k", Model: "custom-model", BaseURL: "https://example.com/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := tr.(*client)
+	if c.model != "custom-model" {
+		t.Errorf("model = %q, want custom-model", c.model)
+	}
+	if c.endpoint != "https://example.com/v1" {
+		t.Errorf("endpoint = %q, want https://example.com/v1", c.endpoint)
+	}
+}
+
+func TestNewFallsBackToDefaults(t *testing.T) {
+	tr, err := New(translator.Options{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := tr.(*client)
+	if c.model != defaultModel {
+		t.Errorf("model = %q, want %q", c.model, defaultModel)
+	}
+	if c.endpoint != defaultEndpoint {
+		t.Errorf("endpoint = %q, want %q", c.endpoint, defaultEndpoint)
 	}
 }
 

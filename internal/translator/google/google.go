@@ -26,12 +26,12 @@ const freeEndpoint = "https://translate.googleapis.com/translate_a/single"
 
 // New 构造 Google Provider：apiKey 为空使用免费接口，非空使用官方
 // Cloud Translation API。
-func New(apiKey string) (translator.Translator, error) {
-	if apiKey == "" {
+func New(opts translator.Options) (translator.Translator, error) {
+	if opts.APIKey == "" {
 		return &freeTranslator{endpoint: freeEndpoint, httpClient: &http.Client{Timeout: 15 * time.Second}}, nil
 	}
 	return &cloudTranslator{
-		apiKey:     apiKey,
+		apiKey:     opts.APIKey,
 		endpoint:   cloudTranslateEndpoint,
 		httpClient: &http.Client{Timeout: 15 * time.Second},
 	}, nil

@@ -19,14 +19,31 @@ const templateSource = `# yaml-language-server: $schema=` + schemaURL + `
 # 翻译引擎：google（默认，免费接口） / deepseek（推荐） / openai / deepl
 engine: {{.Engine}}
 
-# 各翻译引擎的 API Key（可选）
-# - google 留空则使用免费接口；填写后自动切换到 Google Cloud Translation 官方 API
-# - deepseek / openai / deepl 需要自行填写对应 API Key 才能使用
-apiKeys:
-  google: "{{index .APIKeys "google"}}"
-  deepseek: "{{index .APIKeys "deepseek"}}"
-  openai: "{{index .APIKeys "openai"}}"
-  deepl: "{{index .APIKeys "deepl"}}"
+# Google 翻译设置：apiKey 留空使用免费接口，填写后自动切换到官方
+# Cloud Translation API
+google:
+  apiKey: "{{.Google.APIKey}}"
+
+# DeepSeek 设置：apiKey 必填
+deepseek:
+  apiKey: "{{.DeepSeek.APIKey}}"
+  # 模型名称
+  model: "{{.DeepSeek.Model}}"
+  # 自定义接口地址，留空使用官方地址（用于接入兼容端点/自建代理）
+  baseUrl: "{{.DeepSeek.BaseURL}}"
+
+# OpenAI 设置：apiKey 必填
+openai:
+  apiKey: "{{.OpenAI.APIKey}}"
+  # 模型名称
+  model: "{{.OpenAI.Model}}"
+  # 自定义接口地址，留空使用官方地址（用于接入 Azure OpenAI、代理等
+  # OpenAI 兼容端点）
+  baseUrl: "{{.OpenAI.BaseURL}}"
+
+# DeepL 设置：apiKey 必填（免费版 Key 以 :fx 结尾，会自动使用免费版接口地址）
+deepl:
+  apiKey: "{{.DeepL.APIKey}}"
 
 # 源语言，auto 表示自动识别
 sourceLang: {{.SourceLang}}

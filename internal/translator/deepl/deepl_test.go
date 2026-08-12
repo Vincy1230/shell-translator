@@ -7,16 +7,18 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+
+	"github.com/Vincy1230/shell-translator/internal/translator"
 )
 
 func TestNewRequiresAPIKey(t *testing.T) {
-	if _, err := New(""); err == nil {
+	if _, err := New(translator.Options{}); err == nil {
 		t.Fatal("空 API Key 应该报错，实际没有")
 	}
 }
 
 func TestNewSelectsEndpointByKeySuffix(t *testing.T) {
-	free, err := New("abc123:fx")
+	free, err := New(translator.Options{APIKey: "abc123:fx"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +26,7 @@ func TestNewSelectsEndpointByKeySuffix(t *testing.T) {
 		t.Errorf("免费版 Key 应使用 %q，实际 %q", freeEndpoint, got)
 	}
 
-	pro, err := New("abc123")
+	pro, err := New(translator.Options{APIKey: "abc123"})
 	if err != nil {
 		t.Fatal(err)
 	}

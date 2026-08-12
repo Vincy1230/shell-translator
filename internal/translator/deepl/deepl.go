@@ -26,16 +26,16 @@ func init() {
 
 // New 构造 DeepL Provider，apiKey 必填；免费版 Key（以 :fx 结尾）自动
 // 使用免费版接口地址，否则使用付费版地址。
-func New(apiKey string) (translator.Translator, error) {
-	if strings.TrimSpace(apiKey) == "" {
-		return nil, fmt.Errorf("deepl: 需要在配置的 apiKeys.deepl 中填写 API Key 才能使用")
+func New(opts translator.Options) (translator.Translator, error) {
+	if strings.TrimSpace(opts.APIKey) == "" {
+		return nil, fmt.Errorf("deepl: 需要在配置的 deepl.apiKey 中填写 API Key 才能使用")
 	}
 	endpoint := proEndpoint
-	if strings.HasSuffix(apiKey, ":fx") {
+	if strings.HasSuffix(opts.APIKey, ":fx") {
 		endpoint = freeEndpoint
 	}
 	return &client{
-		apiKey:     apiKey,
+		apiKey:     opts.APIKey,
 		endpoint:   endpoint,
 		httpClient: &http.Client{Timeout: 30 * time.Second},
 	}, nil

@@ -10,10 +10,53 @@
       "default": "google",
       "description": "翻译引擎"
     },
-    "apiKeys": {
+    "google": {
       "type": "object",
-      "description": "各翻译引擎的 API Key，键为引擎名",
-      "additionalProperties": { "type": "string" }
+      "additionalProperties": false,
+      "description": "Google 翻译设置",
+      "properties": {
+        "apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "留空使用免费接口；填写后自动切换到官方 Cloud Translation API"
+        }
+      }
+    },
+    "deepseek": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "DeepSeek 设置",
+      "properties": {
+        "apiKey": { "type": "string", "default": "", "description": "必填" },
+        "model": { "type": "string", "default": "deepseek-chat", "description": "模型名称" },
+        "baseUrl": { "type": "string", "default": "", "description": "自定义接口地址，留空使用官方地址" }
+      }
+    },
+    "openai": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "OpenAI 设置",
+      "properties": {
+        "apiKey": { "type": "string", "default": "", "description": "必填" },
+        "model": { "type": "string", "default": "gpt-4o-mini", "description": "模型名称" },
+        "baseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "自定义接口地址，留空使用官方地址（用于 Azure OpenAI、代理等兼容端点）"
+        }
+      }
+    },
+    "deepl": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "DeepL 设置",
+      "properties": {
+        "apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "必填；免费版 Key 以 :fx 结尾，会自动使用免费版接口地址"
+        }
+      }
     },
     "sourceLang": {
       "type": "string",

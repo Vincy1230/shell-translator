@@ -23,15 +23,24 @@ func init() {
 	translator.Register(translator.ProviderDeepSeek, New)
 }
 
-// New 构造 DeepSeek Provider。DeepSeek 没有免费公共接口，apiKey 必填。
-func New(apiKey string) (translator.Translator, error) {
-	if strings.TrimSpace(apiKey) == "" {
-		return nil, fmt.Errorf("deepseek: 需要在配置的 apiKeys.deepseek 中填写 API Key 才能使用")
+// New 构造 DeepSeek Provider。DeepSeek 没有免费公共接口，apiKey 必填；
+// Model/BaseURL 为空时分别用 deepseek-chat 和官方地址。
+func New(opts translator.Options) (translator.Translator, error) {
+	if strings.TrimSpace(opts.APIKey) == "" {
+		return nil, fmt.Errorf("deepseek: 需要在配置的 deepseek.apiKey 中填写 API Key 才能使用")
+	}
+	model := opts.Model
+	if model == "" {
+		model = defaultModel
+	}
+	endpoint := opts.BaseURL
+	if endpoint == "" {
+		endpoint = defaultEndpoint
 	}
 	return &client{
-		apiKey:     apiKey,
-		endpoint:   defaultEndpoint,
-		model:      defaultModel,
+		apiKey:     opts.APIKey,
+		endpoint:   endpoint,
+		model:      model,
 		httpClient: &http.Client{Timeout: 60 * time.Second},
 	}, nil
 }

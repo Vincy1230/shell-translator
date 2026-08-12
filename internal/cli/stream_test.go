@@ -20,7 +20,7 @@ func (fakeTranslator) Translate(_ context.Context, text, _, _ string) (string, e
 }
 
 func init() {
-	translator.Register("fake-test-provider", func(string) (translator.Translator, error) {
+	translator.Register("fake-test-provider", func(translator.Options) (translator.Translator, error) {
 		return fakeTranslator{}, nil
 	})
 }

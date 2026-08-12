@@ -34,28 +34,57 @@ type Limits struct {
 	MaxConcurrentRequests int `yaml:"maxConcurrentRequests"`
 }
 
+// GoogleConfig 是 Google 引擎的设置：apiKey 留空用免费接口，
+// 填写后自动切换到官方 Cloud Translation API。
+type GoogleConfig struct {
+	APIKey string `yaml:"apiKey"`
+}
+
+// DeepSeekConfig 是 DeepSeek 引擎的设置。
+type DeepSeekConfig struct {
+	APIKey string `yaml:"apiKey"`
+	// Model 留空则用 deepseek-chat。
+	Model string `yaml:"model"`
+	// BaseURL 留空则用官方地址；用于接入 DeepSeek 兼容的自建/代理端点。
+	BaseURL string `yaml:"baseUrl"`
+}
+
+// OpenAIConfig 是 OpenAI 引擎的设置。
+type OpenAIConfig struct {
+	APIKey string `yaml:"apiKey"`
+	// Model 留空则用 gpt-4o-mini。
+	Model string `yaml:"model"`
+	// BaseURL 留空则用官方地址；用于接入 Azure OpenAI、第三方代理等
+	// OpenAI 兼容端点。
+	BaseURL string `yaml:"baseUrl"`
+}
+
+// DeepLConfig 是 DeepL 引擎的设置。
+type DeepLConfig struct {
+	APIKey string `yaml:"apiKey"`
+}
+
 // Config 是 shell-translator 的完整配置结构，与 template.go 中的 YAML 模板一一对应。
 type Config struct {
-	Engine              string            `yaml:"engine"`
-	APIKeys             map[string]string `yaml:"apiKeys"`
-	SourceLang          string            `yaml:"sourceLang"`
-	TargetLang          string            `yaml:"targetLang"`
-	TranslateTargetLang bool              `yaml:"translateTargetLang"`
-	TranslationMode     TranslationMode   `yaml:"translationMode"`
-	DisplayMode         DisplayMode       `yaml:"displayMode"`
-	Limits              Limits            `yaml:"limits"`
+	Engine              string          `yaml:"engine"`
+	Google              GoogleConfig    `yaml:"google"`
+	DeepSeek            DeepSeekConfig  `yaml:"deepseek"`
+	OpenAI              OpenAIConfig    `yaml:"openai"`
+	DeepL               DeepLConfig     `yaml:"deepl"`
+	SourceLang          string          `yaml:"sourceLang"`
+	TargetLang          string          `yaml:"targetLang"`
+	TranslateTargetLang bool            `yaml:"translateTargetLang"`
+	TranslationMode     TranslationMode `yaml:"translationMode"`
+	DisplayMode         DisplayMode     `yaml:"displayMode"`
+	Limits              Limits          `yaml:"limits"`
 }
 
 // Default 返回架构方案中约定的默认配置。
 func Default() Config {
 	return Config{
-		Engine: "google",
-		APIKeys: map[string]string{
-			"google":   "",
-			"deepseek": "",
-			"openai":   "",
-			"deepl":    "",
-		},
+		Engine:              "google",
+		DeepSeek:            DeepSeekConfig{Model: "deepseek-chat"},
+		OpenAI:              OpenAIConfig{Model: "gpt-4o-mini"},
 		SourceLang:          "en",
 		TargetLang:          "zh-CN",
 		TranslateTargetLang: false,
