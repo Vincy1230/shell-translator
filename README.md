@@ -2,7 +2,7 @@
 
 一个跨平台命令行工具：代替你调用命令（在当前 shell 或操作系统默认 shell 中），并将命令的**打印内容**实时翻译后展示。原则上只翻译输出内容，不改变命令本身的行为与退出码。
 
-> 当前处于**核心功能实现阶段**：`--text`/`--file`/`--call` 均已可用，支持逐段/整体/逐行三种翻译模式与并发保序展示；DeepSeek/OpenAI/DeepL 等更多翻译引擎、交互式配置向导仍在开发中，欢迎在 Issue / PR 中讨论方案细节。
+> 当前处于**核心功能实现阶段**：`--text`/`--file`/`--call` 均已可用，支持逐段/整体/逐行三种翻译模式与并发保序展示；Google/DeepSeek/OpenAI/DeepL 四个翻译引擎与首次运行交互式配置向导均已实现，Google Cloud Translation 官方 API 仍在开发中，欢迎在 Issue / PR 中讨论方案细节。
 
 ## 特性一览
 
@@ -67,7 +67,7 @@ shell-translator --version             # -v
 
 1. ✅ 方案讨论与仓库初始化
 2. ✅ 搭建项目基础框架（CLI 骨架、配置模块、翻译引擎接口）
-3. ⏳ 实现核心功能：`--call`/`--text`/`--file` 已可用，含逐段/逐行流式并发保序翻译、全屏/刷新型输出检测、ANSI 颜色保留、退出码透传；Google 免费接口已接入，DeepSeek/OpenAI/DeepL/Cloud Translation 官方 API、交互式配置向导待补齐
+3. ⏳ 实现核心功能：`--call`/`--text`/`--file` 已可用，含逐段/逐行流式并发保序翻译、全屏/刷新型输出检测、ANSI 颜色保留、退出码透传、长度限制强制执行；Google/DeepSeek/OpenAI/DeepL 四个翻译引擎与首次运行交互式配置向导已实现；Google Cloud Translation 官方 API 待补齐
 4. ⏳ 打包发布（各包管理器 / MSI）
 5. 🔭 未来：交互式全屏程序的实时翻译支持
 

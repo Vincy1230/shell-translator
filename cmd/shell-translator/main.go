@@ -5,7 +5,10 @@ import (
 	"os"
 
 	"github.com/Vincy1230/shell-translator/internal/cli"
+	_ "github.com/Vincy1230/shell-translator/internal/translator/deepl"
+	_ "github.com/Vincy1230/shell-translator/internal/translator/deepseek"
 	_ "github.com/Vincy1230/shell-translator/internal/translator/google"
+	_ "github.com/Vincy1230/shell-translator/internal/translator/openai"
 )
 
 func main() {
