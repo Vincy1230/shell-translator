@@ -9,15 +9,6 @@ import (
 	"github.com/Vincy1230/shell-translator/internal/config"
 )
 
-// 下面这些测试驱动的是 huh 的 accessible（非真实终端时降级）问答协议：
-// Select 字段要输入选项的 1 起始序号；Confirm 字段是 y/n；Input 字段是
-// 明文一行；每题直接回车（空行）保留当前默认值。这个协议是通过实际跑
-// 一遍 wizard、逐行核对输出反推确认的，不是照着文档抄的——huh 文档并
-// 没有详细写这套协议，而且它本身还有两个真实 bug（下面两个 helper 类型
-// 的注释、以及 wizard.go 里 lineAtATimeReader/echoMode 的注释有详细说明）
-// 会导致天真的用法直接读错答案或者静默跳过密码字段，已经在 wizard.go
-// 里绕过了。
-
 func TestRunWizardEmptyInputYieldsDefaults(t *testing.T) {
 	cfg := runWizard(strings.NewReader(""), io.Discard)
 	def := config.Default()
@@ -26,23 +17,33 @@ func TestRunWizardEmptyInputYieldsDefaults(t *testing.T) {
 	}
 }
 
-func TestRunWizardCustomAnswersForGoogle(t *testing.T) {
-	// 主表单：engine=1(google) sourceLang targetLang translateTargetLang
-	// mode display；engine 专属表单：google 只有一个可选 apiKey。
-	input := "1\nja\nzh-TW\ny\n2\n2\nMY-GOOGLE-KEY\n"
+func TestRunWizardCustomAnswersOverrideDefaults(t *testing.T) {
+	// 顺序对应：engine, deepseek.apiKey, deepseek.model, deepseek.baseUrl,
+	// sourceLang, targetLang, translateTargetLang, translationMode, displayMode。
+	// 引擎一旦选定（deepseek）就紧接着追问它的专属设置，然后才是其余通用项。
+	input := "deepseek\nsk-test123\ndeepseek-reasoner\n\nja\nzh-CN\ny\nwhole\ntranslationOnly\n"
 	cfg := runWizard(strings.NewReader(input), io.Discard)
 
-	if cfg.Engine != "google" {
-		t.Errorf("Engine = %q, want google", cfg.Engine)
+	if cfg.Engine != "deepseek" {
+		t.Errorf("Engine = %q, want deepseek", cfg.Engine)
+	}
+	if cfg.DeepSeek.APIKey != "sk-test123" {
+		t.Errorf("DeepSeek.APIKey = %q, want sk-test123", cfg.DeepSeek.APIKey)
+	}
+	if cfg.DeepSeek.Model != "deepseek-reasoner" {
+		t.Errorf("DeepSeek.Model = %q, want deepseek-reasoner", cfg.DeepSeek.Model)
+	}
+	if cfg.DeepSeek.BaseURL != "" {
+		t.Errorf("DeepSeek.BaseURL = %q, 留空应保持默认值", cfg.DeepSeek.BaseURL)
 	}
 	if cfg.SourceLang != "ja" {
 		t.Errorf("SourceLang = %q, want ja", cfg.SourceLang)
 	}
-	if cfg.TargetLang != "zh-TW" {
-		t.Errorf("TargetLang = %q, want zh-TW", cfg.TargetLang)
+	if cfg.TargetLang != "zh-CN" {
+		t.Errorf("TargetLang = %q, want zh-CN", cfg.TargetLang)
 	}
 	if !cfg.TranslateTargetLang {
-		t.Error("TranslateTargetLang = false, want true")
+		t.Errorf("TranslateTargetLang = false, want true")
 	}
 	if cfg.TranslationMode != config.TranslationModeWhole {
 		t.Errorf("TranslationMode = %q, want whole", cfg.TranslationMode)
@@ -50,54 +51,45 @@ func TestRunWizardCustomAnswersForGoogle(t *testing.T) {
 	if cfg.DisplayMode != config.DisplayModeTranslationOnly {
 		t.Errorf("DisplayMode = %q, want translationOnly", cfg.DisplayMode)
 	}
-	if cfg.Google.APIKey != "MY-GOOGLE-KEY" {
-		t.Errorf("Google.APIKey = %q, want MY-GOOGLE-KEY", cfg.Google.APIKey)
-	}
-	// 不属于所选引擎的其它引擎设置应保持默认值不受影响。
-	if cfg.DeepSeek != (config.DeepSeekConfig{Model: "deepseek-chat"}) {
-		t.Errorf("DeepSeek 不应被改动: %+v", cfg.DeepSeek)
-	}
-}
-
-func TestRunWizardCustomAnswersForDeepSeek(t *testing.T) {
-	// engine=2(deepseek)，之后是 deepseek 专属的 apiKey/model/baseUrl 三项。
-	input := "2\n\n\n\n\n\nMY-DS-KEY\nMY-MODEL\nhttps://example.com/v1\n"
-	cfg := runWizard(strings.NewReader(input), io.Discard)
-
-	if cfg.Engine != "deepseek" {
-		t.Errorf("Engine = %q, want deepseek", cfg.Engine)
-	}
-	if cfg.DeepSeek.APIKey != "MY-DS-KEY" {
-		t.Errorf("DeepSeek.APIKey = %q, want MY-DS-KEY", cfg.DeepSeek.APIKey)
-	}
-	if cfg.DeepSeek.Model != "MY-MODEL" {
-		t.Errorf("DeepSeek.Model = %q, want MY-MODEL", cfg.DeepSeek.Model)
-	}
-	if cfg.DeepSeek.BaseURL != "https://example.com/v1" {
-		t.Errorf("DeepSeek.BaseURL = %q, want https://example.com/v1", cfg.DeepSeek.BaseURL)
-	}
-	// 主表单其余项全部空行，应保持默认值。
-	if cfg.SourceLang != "en" || cfg.TargetLang != "zh-CN" {
-		t.Errorf("SourceLang/TargetLang 应保持默认值, got %q/%q", cfg.SourceLang, cfg.TargetLang)
-	}
-}
-
-func TestRunWizardRequiresAPIKeyForDeepL(t *testing.T) {
-	// 先交一个空答案触发 Validate 报错重新询问，再交一个非空答案。
-	input := "4\n\n\n\n\n\n\nMY-DEEPL-KEY\n"
-	cfg := runWizard(strings.NewReader(input), io.Discard)
-
-	if cfg.Engine != "deepl" {
-		t.Errorf("Engine = %q, want deepl", cfg.Engine)
-	}
-	if cfg.DeepL.APIKey != "MY-DEEPL-KEY" {
-		t.Errorf("DeepL.APIKey = %q, want MY-DEEPL-KEY（说明空答案被 Validate 正确拒绝并重新询问了）", cfg.DeepL.APIKey)
-	}
-}
-
-func TestRunWizardLimitsNeverAskedByWizard(t *testing.T) {
-	cfg := runWizard(strings.NewReader("2\n\n\n\n\n\nk\n\n\n"), io.Discard)
+	// 次要限制类参数不在向导范围内，应保持默认值。
 	if cfg.Limits != config.Default().Limits {
-		t.Errorf("次要限制类参数不应被向导改动: %+v", cfg.Limits)
+		t.Errorf("Limits 不应被向导改动: %+v", cfg.Limits)
+	}
+	// google/openai/deepl 未被选中，专属设置应保持默认零值。
+	if cfg.Google != (config.GoogleConfig{}) {
+		t.Errorf("Google 配置不应被改动: %+v", cfg.Google)
+	}
+}
+
+func TestRunWizardEngineSetupExpandsImmediatelyAfterEngineChoice(t *testing.T) {
+	// deepseek API Key 是必填项：如果没有紧接着被追问，输入里的下一行
+	// （本该是 API Key 的答案）就会被后续问题错误地消费掉，断言会连锁失败。
+	input := "deepseek\nsk-abc\n"
+	cfg := runWizard(strings.NewReader(input), io.Discard)
+	if cfg.DeepSeek.APIKey != "sk-abc" {
+		t.Fatalf("引擎专属设置未紧跟在引擎选择之后：DeepSeek.APIKey = %q, want sk-abc", cfg.DeepSeek.APIKey)
+	}
+}
+
+func TestAskerRequiredRetriesOnBlankThenAcceptsAnswer(t *testing.T) {
+	a := newAsker(strings.NewReader("\n\nreal-value\n"), io.Discard)
+	got := a.required("字段")
+	if got != "real-value" {
+		t.Fatalf("required() = %q, want real-value（应跳过空行重试）", got)
+	}
+}
+
+func TestAskerRequiredGivesUpOnEOF(t *testing.T) {
+	a := newAsker(strings.NewReader(""), io.Discard)
+	if got := a.required("字段"); got != "" {
+		t.Fatalf("required() = %q, 输入耗尽时应返回空字符串而不是死循环", got)
+	}
+}
+
+func TestAskerSelectOptFallsBackToDefaultOnUnknownInput(t *testing.T) {
+	a := newAsker(strings.NewReader("not-an-option\n"), io.Discard)
+	got := a.selectOpt("选项", []option{{"a", "A"}, {"b", "B"}}, "a")
+	if got != "a" {
+		t.Fatalf("selectOpt() = %q, want a（未识别输入应回退默认值）", got)
 	}
 }

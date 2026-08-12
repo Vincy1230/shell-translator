@@ -2,7 +2,7 @@
 
 一个跨平台命令行工具：在你当前的 shell 里装一个轻量的 `trans` 钩子函数，用它执行命令时，命令本身仍然在你自己的 shell 会话里正常运行（别名、函数、环境变量天然可用），只是把命令的**打印内容**实时翻译后展示。原则上只翻译输出内容，不改变命令本身的行为，原始退出码原样透传。
 
-> 当前处于**核心功能实现阶段**：`--text`/`--file`/不带参数的默认动作（从 stdin 翻译）都走同一套翻译工作流，支持逐段/整体/逐行三种翻译模式与并发保序展示；`--install` 一键把 `trans` 钩子函数写入 bash/zsh/fish/PowerShell 的配置文件；Google（含免费接口与官方 Cloud Translation API 自动切换）/DeepSeek/OpenAI/DeepL 四个翻译引擎均已实现，首次运行交互式配置向导用 [Charm](https://charm.sh) 的 `huh`/`lipgloss` 构建，选定引擎后会追问该引擎专属的设置，欢迎在 Issue / PR 中讨论方案细节。
+> 当前处于**核心功能实现阶段**：`--text`/`--file`/不带参数的默认动作（从 stdin 翻译）都走同一套翻译工作流，支持逐段/整体/逐行三种翻译模式与并发保序展示；`--install` 一键把 `trans` 钩子函数写入 bash/zsh/fish/PowerShell 的配置文件；Google（含免费接口与官方 Cloud Translation API 自动切换）/DeepSeek/OpenAI/DeepL 四个翻译引擎均已实现，首次运行交互式配置向导走 yarn init 那种顺序问答风格，选定引擎后立即追问该引擎专属的设置，欢迎在 Issue / PR 中讨论方案细节。
 
 ## 工作原理
 
@@ -16,7 +16,7 @@ shell-translator 本身只做一件事：把从标准输入读到的文本翻译
 - **统一的翻译工作流**：`--text`/`--file`/默认 stdin 翻译本质上都是"把一个 `io.Reader` 喂给同一套流水线"——`--text xxx` 逻辑上等价于 `trans echo xxx`，`--file a.txt` 等价于 `trans cat a.txt`，没有各自维护一套切分/展示逻辑。
 - **流式翻译，输出顺序有保障**（逐段/逐行模式）：边捕获输出边翻译（翻译请求并发发起，受可配置的并发上限约束），但展示顺序严格遵循原始捕获顺序——轮到某片段展示时若前面都已展示完，原文零延迟立即打印，翻译并发进行；仍在排队等待展示的片段则原文与译文一起延后展示，不会因为翻译得快而插队打乱阅读顺序。段落之间的空行按原文实际数量原样保留（不会被归一化成 1 个）；逐行模式下空行只原样输出一次，不会被翻译成"空行原文 + 空行译文"两行。
 - **多种翻译引擎，可插拔**：内置 Google 翻译（默认，免费接口开箱即用，可选升级到官方 Cloud Translation API）、DeepSeek（推荐 / 次默认）、OpenAI、DeepL，各引擎的设置（API Key、模型、自定义接口地址）分开存放，不是杂糅的 key-value 表；并预留接口方便未来接入更多 AI / 非 AI 翻译服务。
-- **现代化的交互式配置向导**：基于 [Charm](https://charm.sh) 的 `huh` 构建，首次运行时先问翻译引擎/语言/翻译模式等通用项，选定引擎后再追问该引擎专属设置——DeepSeek/OpenAI 会引导填写 API Key、模型名称、自定义接口地址（用于 Azure OpenAI、代理等兼容端点），不是随便留个空的 apiKey 字段就算完事。配置以带注释、带 JSON Schema 校验的 YAML 文件持久化保存。
+- **yarn init 风格的顺序问答向导**：逐题打印 `? 问题 » 回答`，答完即留在滚动记录里，不清屏、不整屏重绘。先问翻译引擎，选定后立即追问该引擎专属设置——DeepSeek/OpenAI 会引导填写 API Key、模型名称、自定义接口地址（用于 Azure OpenAI、代理等兼容端点），不是随便留个空的 apiKey 字段就算完事，之后才问语言/翻译模式等通用项。配置以带注释、带 JSON Schema 校验的 YAML 文件持久化保存。
 - **译文用颜色和原文区分**：`lipgloss` 给译文加了终端颜色样式，重定向到文件/管道时自动退化成纯文本，不影响下游解析。
 - **灵活的分段与展示策略**：支持逐段（按连续空行识别段落，默认）、整体、逐行三种翻译粒度；支持双语对照（默认）或仅显示译文。
 - **一键安装 shell 集成**：`shell-translator --install` 自动识别当前 shell（bash/zsh/fish/PowerShell），把语法正确的 `trans` 函数写入对应配置文件。
@@ -90,7 +90,7 @@ shell-translator --version             # -v
 
 1. ✅ 方案讨论与仓库初始化
 2. ✅ 搭建项目基础框架（CLI 骨架、配置模块、翻译引擎接口）
-3. ⏳ 实现核心功能：默认 stdin 翻译 / `--text` / `--file` 统一走同一套工作流，含逐段/逐行流式并发保序翻译（真实空行数原样保留）、全屏/刷新型输出检测、ANSI 颜色保留、长度限制强制执行、译文用 `lipgloss` 加以样式区分；`--install` 一键写入 bash/zsh/fish/PowerShell 的 `trans` 钩子函数，退出码通过 PIPESTATUS/pipestatus/$LASTEXITCODE 原样透传；Google（含官方 API 自动切换）/DeepSeek/OpenAI/DeepL 四个翻译引擎（设置分开存放）与基于 `huh` 的交互式配置向导（按引擎追问专属设置）均已实现
+3. ⏳ 实现核心功能：默认 stdin 翻译 / `--text` / `--file` 统一走同一套工作流，含逐段/逐行流式并发保序翻译（真实空行数原样保留）、全屏/刷新型输出检测、ANSI 颜色保留、长度限制强制执行、译文用 `lipgloss` 加以样式区分；`--install` 一键写入 bash/zsh/fish/PowerShell 的 `trans` 钩子函数，退出码通过 PIPESTATUS/pipestatus/$LASTEXITCODE 原样透传；Google（含官方 API 自动切换）/DeepSeek/OpenAI/DeepL 四个翻译引擎（设置分开存放）与 yarn init 风格的顺序问答式配置向导（选定引擎后立即追问专属设置）均已实现
 4. ⏳ 打包发布（各包管理器 / MSI）
 5. 🔭 未来：交互式全屏程序的实时翻译支持
 
