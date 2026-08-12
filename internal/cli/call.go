@@ -122,6 +122,10 @@ func runCallStreaming(cfg config.Config, cmd *exec.Cmd, stdout, stderr io.Writer
 
 func printWholeTranslation(cfg config.Config, output string, stdout, stderr io.Writer) {
 	stripped := stripANSI(output)
+	if err := checkLimits(cfg, stripped, []string{stripped}); err != nil {
+		fmt.Fprintln(stderr, err)
+		return
+	}
 	tr, err := buildTranslator(cfg)
 	if err != nil {
 		fmt.Fprintln(stderr, err)

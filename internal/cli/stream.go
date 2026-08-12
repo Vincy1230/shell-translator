@@ -7,6 +7,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Vincy1230/shell-translator/internal/config"
 )
@@ -35,6 +36,13 @@ type errSegmentTooLong struct{}
 
 func (errSegmentTooLong) Error() string {
 	return "单行内容超出 limits.maxSegmentLength，已中止（可能不是普通文本输出）"
+}
+
+// errTotalTooLong 在累计已捕获的内容超过 maxTotalLength 时返回。
+type errTotalTooLong struct{}
+
+func (errTotalTooLong) Error() string {
+	return "累计捕获内容超出 limits.maxTotalLength，已中止（可放宽该限制，或改用整体翻译模式）"
 }
 
 type streamUnit struct {
@@ -68,9 +76,18 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 	go func() {
 		defer close(units)
 
-		emit := func(raw string) {
+		maxTotal := cfg.Limits.MaxTotalLength
+		totalRunes := 0
+
+		// emit 返回 false 表示已超出 maxTotalLength、应立即中止整个读取循环。
+		emit := func(raw string) bool {
 			if raw == "" {
-				return
+				return true
+			}
+			totalRunes += utf8.RuneCountInString(raw)
+			if maxTotal > 0 && totalRunes > maxTotal {
+				scanErr <- errTotalTooLong{}
+				return false
 			}
 			resultCh := make(chan translateOutcome, 1)
 			go func(text string) {
@@ -80,6 +97,7 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 				resultCh <- translateOutcome{text: translated, err: err}
 			}(raw)
 			units <- streamUnit{raw: raw, resultCh: resultCh}
+			return true
 		}
 
 		maxLineLen := cfg.Limits.MaxSegmentLength
@@ -92,20 +110,21 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 		var segLines []string
 		crCount := 0
 
-		flushLine := func() {
+		// flushLine 返回 false 表示应立即中止整个读取循环（见 emit）。
+		flushLine := func() bool {
 			line := lineBuf.String()
 			lineBuf.Reset()
 			crCount = 0
 			if cfg.TranslationMode == config.TranslationModeLine {
-				emit(line)
-				return
+				return emit(line)
 			}
 			if strings.TrimSpace(stripANSI(line)) == "" {
-				emit(strings.Join(segLines, "\n"))
+				ok := emit(strings.Join(segLines, "\n"))
 				segLines = nil
-			} else {
-				segLines = append(segLines, line)
+				return ok
 			}
+			segLines = append(segLines, line)
+			return true
 		}
 
 		for {
@@ -115,7 +134,9 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 			}
 			switch b {
 			case '\n':
-				flushLine()
+				if !flushLine() {
+					return
+				}
 			case '\r':
 				lineBuf.WriteByte(b)
 				crCount++
@@ -137,7 +158,9 @@ func runStreaming(ctx context.Context, cfg config.Config, r io.Reader, stdout, s
 		}
 
 		if lineBuf.Len() > 0 {
-			flushLine()
+			if !flushLine() {
+				return
+			}
 		}
 		if cfg.TranslationMode != config.TranslationModeLine && len(segLines) > 0 {
 			emit(strings.Join(segLines, "\n"))

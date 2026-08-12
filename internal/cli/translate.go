@@ -6,6 +6,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Vincy1230/shell-translator/internal/config"
 	"github.com/Vincy1230/shell-translator/internal/translator"
@@ -40,14 +41,37 @@ func splitSegments(text string, mode config.TranslationMode) []string {
 	}
 }
 
+// checkLimits 校验 text 是否超出配置的总长度限制，以及切分后每个片段是否
+// 超出单片段长度限制，长度均按字符（rune）数计算。超限时不发起任何翻译
+// 请求，直接返回明确的错误。
+func checkLimits(cfg config.Config, text string, segments []string) error {
+	if max := cfg.Limits.MaxTotalLength; max > 0 && utf8.RuneCountInString(text) > max {
+		return fmt.Errorf("内容总长度超出 limits.maxTotalLength（%d 字符）", max)
+	}
+	if max := cfg.Limits.MaxSegmentLength; max > 0 {
+		for _, seg := range segments {
+			if utf8.RuneCountInString(seg) > max {
+				return fmt.Errorf("存在片段长度超出 limits.maxSegmentLength（%d 字符），"+
+					"可调整翻译模式（如改用逐行）或放宽该限制", max)
+			}
+		}
+	}
+	return nil
+}
+
 // translateAndPrint 按配置的翻译模式切分 text，依次翻译并按显示模式打印。
 func translateAndPrint(cfg config.Config, text string, stdout io.Writer) error {
+	segments := splitSegments(text, cfg.TranslationMode)
+	if err := checkLimits(cfg, text, segments); err != nil {
+		return err
+	}
+
 	tr, err := buildTranslator(cfg)
 	if err != nil {
 		return err
 	}
 
-	for _, seg := range splitSegments(text, cfg.TranslationMode) {
+	for _, seg := range segments {
 		result, err := tr.Translate(context.Background(), seg, cfg.SourceLang, cfg.TargetLang)
 		if err != nil {
 			return err

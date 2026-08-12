@@ -137,3 +137,57 @@ func TestSplitSegmentsStillWorks(t *testing.T) {
 		t.Fatalf("got %v want %v", got, want)
 	}
 }
+
+func TestCheckLimitsTotalLength(t *testing.T) {
+	cfg := config.Default()
+	cfg.Limits.MaxTotalLength = 5
+	if err := checkLimits(cfg, "123456", []string{"123456"}); err == nil {
+		t.Fatal("期望超出 maxTotalLength 报错，实际没有")
+	}
+	if err := checkLimits(cfg, "1234", []string{"1234"}); err != nil {
+		t.Fatalf("未超限却报错: %v", err)
+	}
+}
+
+func TestCheckLimitsSegmentLength(t *testing.T) {
+	cfg := config.Default()
+	cfg.Limits.MaxTotalLength = 1000
+	cfg.Limits.MaxSegmentLength = 3
+	if err := checkLimits(cfg, "a\n\nbcde", []string{"a", "bcde"}); err == nil {
+		t.Fatal("期望单片段超出 maxSegmentLength 报错，实际没有")
+	}
+}
+
+func TestCheckLimitsCountsRunesNotBytes(t *testing.T) {
+	cfg := config.Default()
+	cfg.Limits.MaxTotalLength = 3
+	cfg.Limits.MaxSegmentLength = 3
+	// "你好呀" 是 3 个字符、9 个字节；应按字符数通过，不应按字节数报错。
+	if err := checkLimits(cfg, "你好呀", []string{"你好呀"}); err != nil {
+		t.Fatalf("应按字符数计算而非字节数，却报错: %v", err)
+	}
+}
+
+func TestRunStreamingAbortsOnTotalLengthExceeded(t *testing.T) {
+	cfg := config.Default()
+	cfg.TranslationMode = config.TranslationModeLine
+	cfg.Engine = "fake-test-provider"
+	cfg.Limits.MaxTotalLength = 10
+
+	r := strings.NewReader("short line one\nshort line two\nshort line three\n")
+
+	done := make(chan error, 1)
+	go func() {
+		done <- runStreaming(context.Background(), cfg, r, io.Discard, io.Discard)
+	}()
+
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("期望超出 maxTotalLength 报错，实际返回 nil")
+		}
+		t.Logf("正确检测到: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("runStreaming 在 5 秒内没有返回，怀疑挂死")
+	}
+}
