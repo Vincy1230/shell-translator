@@ -41,7 +41,7 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	case ActionText:
 		// 逻辑上等价于 `trans echo <text>`：把文本包成一个 Reader 喂给
 		// 和 stdin 默认路径完全同一套翻译工作流，见 reader.go。
-		cfg, err := loadConfig(os.Stdin, stdout)
+		cfg, err := loadConfig(stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -50,7 +50,7 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	case ActionFile:
 		// 逻辑上等价于 `trans cat <path>`：直接把文件句柄喂给同一套工作流，
 		// 逐段/逐行模式下边读边译，不需要预先整个读进内存。
-		cfg, err := loadConfig(os.Stdin, stdout)
+		cfg, err := loadConfig(stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -111,7 +111,7 @@ func runConfig(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	if _, err := loadConfig(os.Stdin, stdout); err != nil {
+	if _, err := loadConfig(stdout); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
