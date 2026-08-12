@@ -45,11 +45,32 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "尚未实现：--call（命令执行与流式翻译，见项目路线图）")
 		return 1
 	case ActionText:
-		fmt.Fprintln(stderr, "尚未实现：--text（文本翻译，见项目路线图）")
-		return 1
+		cfg, err := config.Load()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		if err := translateAndPrint(cfg, opts.Text, stdout); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	case ActionFile:
-		fmt.Fprintln(stderr, "尚未实现：--file（文件翻译，见项目路线图）")
-		return 1
+		cfg, err := config.Load()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		data, err := os.ReadFile(opts.File)
+		if err != nil {
+			fmt.Fprintf(stderr, "读取文件失败: %v\n", err)
+			return 1
+		}
+		if err := translateAndPrint(cfg, string(data), stdout); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	default:
 		printUsage(stdout, displayName(progName))
 		return 0

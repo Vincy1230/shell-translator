@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/Vincy1230/shell-translator/internal/cli"
+	_ "github.com/Vincy1230/shell-translator/internal/translator/google"
 )
 
 func main() {
